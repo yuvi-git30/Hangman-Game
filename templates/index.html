@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hangman Web Game</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      font-family: 'Poppins', Arial, sans-serif;
+      color: #fff;
+      margin: 0;
+      padding: 40px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      user-select: none;
+    }
+
+    h1 {
+      font-size: 3rem;
+      margin-bottom: 10px;
+      letter-spacing: 4px;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+
+    /* Fade animation for hangman and word */
+    .fade-in {
+      animation: fadeIn 0.5s ease forwards;
+    }
+
+    @keyframes fadeIn {
+      from {opacity: 0;}
+      to {opacity: 1;}
+    }
+
+    /* Shake animation for wrong guess */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-10px); }
+      40%, 80% { transform: translateX(10px); }
+    }
+
+    .shake {
+      animation: shake 0.4s;
+    }
+
+    #hangman {
+      font-family: monospace;
+      font-size: 18px;
+      white-space: pre;
+      background: rgba(0,0,0,0.3);
+      padding: 20px 30px;
+      border-radius: 15px;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+      width: 280px;
+      min-height: 160px;
+      margin-bottom: 30px;
+      user-select: text;
+      transition: background-color 0.3s ease;
+    }
+
+    #word {
+      font-size: 2.8rem;
+      letter-spacing: 18px;
+      font-weight: 700;
+      margin-bottom: 25px;
+      text-shadow: 2px 2px 8px rgba(0,0,0,0.4);
+      user-select: text;
+      transition: color 0.4s ease;
+    }
+
+    #message {
+      font-size: 1.6rem;
+      font-weight: 700;
+      min-height: 36px;
+      margin-bottom: 25px;
+      color: #ffd700;
+      text-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+      transition: color 0.3s ease;
+      opacity: 0;
+    }
+
+    /* Animate message fade-in on text change */
+    #message.show {
+      opacity: 1;
+      animation: messageFade 3.2s ease forwards;
+    }
+
+    @keyframes messageFade {
+      0% {opacity: 0;}
+      50% {opacity: 1;}
+      100% {opacity: 0;}
+    }
+
+    #letters {
+      display: grid;
+      grid-template-columns: repeat(13, 40px);
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 40px;
+    }
+
+    #letters button {
+      background: linear-gradient(145deg, #f0f0f3, #cacacc);
+      border: none;
+      box-shadow: 5px 5px 10px #bebebe,
+                  -5px -5px 10px #ffffff;
+      border-radius: 12px;
+      font-size: 1.3rem;
+      font-weight: 600;
+      color: #333;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #letters button:hover:not(:disabled) {
+      background: linear-gradient(145deg, #d1d1d3, #f7f7f8);
+      color: #2c3e50;
+      transform: translateY(-3px);
+      box-shadow: 8px 8px 15px #b8b8b8,
+                  -8px -8px 15px #ffffff;
+    }
+
+    /* Press animation for buttons */
+    #letters button:active:not(:disabled) {
+      transform: translateY(1px);
+      box-shadow: inset 3px 3px 5px #bebebe,
+                  inset -3px -3px 5px #ffffff;
+      transition: transform 0.1s ease;
+    }
+
+    #letters button:disabled {
+      background: #555;
+      color: #bbb;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    #restart-btn {
+      background: #ffd700;
+      color: #4b0082;
+      font-weight: 700;
+      border: none;
+      padding: 15px 40px;
+      border-radius: 30px;
+      font-size: 1.5rem;
+      box-shadow: 0 8px 15px rgba(255, 215, 0, 0.5);
+      cursor: pointer;
+      transition: background 0.3s ease;
+      display: none;
+      user-select: none;
+    }
+
+    #restart-btn:hover {
+      background: #ffec4b;
+      box-shadow: 0 10px 20px rgba(255, 236, 75, 0.7);
+    }
+
+    /* Responsive */
+    @media (max-width: 500px) {
+      #letters {
+        grid-template-columns: repeat(7, 40px);
+        gap: 10px;
+      }
+
+      #word {
+        font-size: 2.2rem;
+        letter-spacing: 12px;
+      }
+    }
+
+  </style>
+</head>
+<body>
+
+  <h1>Hangman Game</h1>
+
+  <pre id="hangman"></pre>
+  <div id="word"></div>
+
+  <div id="message"></div>
+
+  <div id="letters"></div>
+
+  <button id="restart-btn">Restart Game</button>
+
+  <script>
+    const hangmanDiv = document.getElementById("hangman");
+    const wordDiv = document.getElementById("word");
+    const lettersDiv = document.getElementById("letters");
+    const messageDiv = document.getElementById("message");
+    const restartBtn = document.getElementById("restart-btn");
+
+    // Create letter buttons A-Z
+    function createButtons() {
+      lettersDiv.innerHTML = "";
+      for(let i = 65; i <= 90; i++) {
+        let letter = String.fromCharCode(i);
+        let btn = document.createElement("button");
+        btn.textContent = letter;
+        btn.id = "btn-" + letter;
+        btn.addEventListener("click", () => guessLetter(letter.toLowerCase()));
+        lettersDiv.appendChild(btn);
+      }
+    }
+
+    // Helper to add fade-in class and remove after animation ends
+    function animateFadeIn(element) {
+      element.classList.remove('fade-in');
+      void element.offsetWidth; // trigger reflow to restart animation
+      element.classList.add('fade-in');
+    }
+
+    // Show message with fade in/out animation
+    function showMessage(text, color) {
+      messageDiv.textContent = text;
+      messageDiv.style.color = color;
+      messageDiv.classList.add("show");
+
+      // Remove the class after animation ends so it can re-trigger next time
+      messageDiv.addEventListener("animationend", () => {
+        messageDiv.classList.remove("show");
+      }, { once: true });
+    }
+
+    async function guessLetter(letter) {
+      if(letter === "") return; // skip initial dummy call
+
+      const btn = document.getElementById("btn-" + letter.toUpperCase());
+      btn.disabled = true;
+
+      const response = await fetch("/guess", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({letter})
+      });
+      const data = await response.json();
+
+      hangmanDiv.textContent = data.hangman_stage;
+      animateFadeIn(hangmanDiv);
+
+      wordDiv.textContent = data.display_word;
+      animateFadeIn(wordDiv);
+
+      if (data.won) {
+        showMessage("🎉 You Won! The word was: " + data.word, "#4CAF50");
+        endGame();
+      } else if (data.lost) {
+        showMessage("😞 You Lost! The word was: " + data.word, "#F44336");
+        wordDiv.textContent = data.word.split("").join(" ");
+        endGame();
+      } else if (data.guessed.includes(letter) && !data.word.includes(letter)) {
+        // Wrong guess - trigger shake animation on hangman figure
+        hangmanDiv.classList.add('shake');
+        hangmanDiv.addEventListener('animationend', () => {
+          hangmanDiv.classList.remove('shake');
+        }, { once: true });
+
+        showMessage("Incorrect!", "#FF9800");
+      } else {
+        showMessage("Correct!", "#2196F3");
+      }
+    }
+
+    function endGame() {
+      const buttons = lettersDiv.querySelectorAll("button");
+      buttons.forEach(b => b.disabled = true);
+      restartBtn.style.display = "inline-block";
+    }
+
+    restartBtn.addEventListener("click", () => {
+      location.reload();
+    });
+
+    createButtons();
+
+    // Removed initial dummy call guessLetter("")
+
+  </script>
+
+</body>
+</html>
